@@ -6,7 +6,8 @@ it does not create accounts or redeem promos.
 """
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
+import os
 from pydantic import BaseModel, EmailStr
 import re
 
@@ -34,7 +35,13 @@ def root():
     return {"service": "promo-abuse-prevention", "status": "ok"}
 
 @app.post("/check")
-def check(c: Check):
+def check(c: Check, x_api_key: str | None = Header(default=None), x_rapidapi_proxy_secret: str | None = Header(default=None)):
+    # If API_KEYS / RAPIDAPI_PROXY_SECRET are set in deployment, require a match.
+    allowed = {k.strip() for k in os.getenv("API_KEYS", "").split(",") if k.strip()}
+    secret = os.getenv("RAPIDAPI_PROXY_SECRET", "")
+    if allowed or secret:
+        if not ((x_api_key and x_api_key in allowed) or (secret and x_rapidapi_proxy_secret == secret)):
+            raise HTTPException(status_code=401, detail="invalid or missing API key")
     score, reasons = 0, []
     email = c.email.lower().strip()
     domain = email.split("@")[-1] if "@" in email else ""
