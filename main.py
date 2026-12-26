@@ -10,10 +10,47 @@ from fastapi import FastAPI, Header, HTTPException
 import os
 from pydantic import BaseModel, EmailStr
 import re
+import time
+try:
+    import dns.resolver
+except Exception:
+    dns = None
+try:
+    import httpx
+except Exception:
+    httpx = None
 
 app = FastAPI(title="Promo Abuse Prevention API", version="0.1.0")
 
 DISPOSABLE = {"mailinator.com","tempmail.com","guerrillamail.com","10minutemail.com","yopmail.com"}
+_DISPOSABLE_URL = "https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf"
+_disposable_cache = {"domains": set(DISPOSABLE), "fetched_at": 0.0}
+
+def disposable_domains():
+    now = time.time()
+    if httpx is not None and now - _disposable_cache["fetched_at"] >= 86400:
+        try:
+            resp = httpx.get(_DISPOSABLE_URL, timeout=5.0)
+            resp.raise_for_status()
+            domains = {line.strip().lower() for line in resp.text.splitlines() if line.strip() and not line.strip().startswith("#")}
+            if domains:
+                _disposable_cache["domains"] = domains | set(DISPOSABLE)
+        except Exception:
+            pass
+        _disposable_cache["fetched_at"] = now
+    return _disposable_cache["domains"]
+
+def has_mx(domain):
+    if not domain:
+        return False
+    if dns is None:
+        return True
+    try:
+        answers = dns.resolver.resolve(domain, "MX", lifetime=3.0)
+        return len(answers) > 0
+    except Exception:
+        return False
+
 # In-memory demo store. Production: use Redis/Postgres.
 events = defaultdict(list)  # key -> [timestamps]
 
@@ -45,8 +82,11 @@ def check(c: Check, x_api_key: str | None = Header(default=None), x_rapidapi_pro
     score, reasons = 0, []
     email = c.email.lower().strip()
     domain = email.split("@")[-1] if "@" in email else ""
-    if domain in DISPOSABLE:
+    mx_ok = has_mx(domain)
+    if domain in disposable_domains():
         score += 40; reasons.append("disposable_email_domain")
+    if not mx_ok:
+        score += 35; reasons.append("no_mx_record_fake_domain")
     if re.search(r"\+\d+@", email):
         score += 15; reasons.append("plus_addressing_variant")
     if c.account_age_days is not None and c.account_age_days < 1:
@@ -66,4 +106,4 @@ def check(c: Check, x_api_key: str | None = Header(default=None), x_rapidapi_pro
         events[key].append(now)
     score = min(score, 100)
     decision = "block" if score >= 70 else "review" if score >= 40 else "allow"
-    return {"score": score, "decision": decision, "reasons": reasons}
+    return {"score": score, "decision": decision, "reasons": reasons, "domain": domain, "has_mx": mx_ok}
