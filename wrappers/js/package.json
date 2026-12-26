@@ -1,0 +1,19 @@
+{
+  "name": "promo-abuse-prevention",
+  "version": "0.1.0",
+  "description": "Disposable email checker and promo abuse prevention client for the Promo Abuse Prevention API on RapidAPI.",
+  "main": "index.js",
+  "type": "commonjs",
+  "keywords": [
+    "disposable email checker",
+    "disposable email",
+    "email verification",
+    "promo abuse prevention",
+    "fraud prevention",
+    "rapidapi"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
