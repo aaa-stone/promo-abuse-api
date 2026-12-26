@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "promo-abuse-prevention"
+version = "0.1.0"
+description = "Disposable email checker and promo abuse prevention client for the Promo Abuse Prevention API on RapidAPI."
+requires-python = ">=3.8"
+license = { text = "MIT" }
+keywords = ["disposable email checker", "disposable email", "email verification", "promo abuse prevention", "fraud prevention", "rapidapi"]
+dependencies = ["httpx"]
+
+[project.urls]
+Homepage = "https://github.com/aaa-stone/promo-abuse-api"
+
+[tool.setuptools.packages.find]
+include = ["promo_abuse_prevention*"]
